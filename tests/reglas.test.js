@@ -42,12 +42,22 @@ test('nombre con caracteres especiales (@, #, $)', () => {
 });
 test('nombre de una letra', () => assert.equal(validarNombre('J', 'nombre'), M.largoNombre));
 test('nombre de 50 caracteres pasa y 51 falla', () => {
-  assert.equal(validarNombre('a'.repeat(50), 'nombre'), null);
-  assert.equal(validarNombre('a'.repeat(51), 'nombre'), M.largoNombre);
+  const nombre50 = 'Ana Maria de los Angeles del Carmen Guadalupe Rosa';
+  assert.equal(nombre50.length, 50);
+  assert.equal(validarNombre(nombre50, 'nombre'), null);
+  assert.equal(validarNombre(nombre50 + 'a', 'nombre'), M.largoNombre);
 });
 test('apellido de 80 caracteres pasa y 81 falla', () => {
-  assert.equal(validarNombre('a'.repeat(80), 'apellido'), null);
-  assert.equal(validarNombre('a'.repeat(81), 'apellido'), M.largoApellido);
+  const apellido80 = 'De la Rosa Montenegro Villanueva Fernandez Gutierrez Dominguez Castellanos Solar';
+  assert.equal(apellido80.length, 80);
+  assert.equal(validarNombre(apellido80, 'apellido'), null);
+  assert.equal(validarNombre(apellido80 + 'a', 'apellido'), M.largoApellido);
+});
+test('nombre con teclas al azar no pasa', () => {
+  assert.equal(validarNombre('jasndajshasjdhashjahdjsaadad', 'nombre'), M.nombreInvalido);
+});
+test('apellido con teclas al azar no pasa', () => {
+  assert.equal(validarNombre('qwertasdfgzxcvbnm', 'apellido'), M.apellidoInvalido);
 });
 
 // ---------- teléfono ----------

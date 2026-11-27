@@ -2,19 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
-  Image,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
-  ActivityIndicator,
   Keyboard,
 } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { auth } from '../src/config/firebaseConfig';
 import CampoTexto from '../src/components/CampoTexto';
+import Boton, { BotonIcono, BotonTexto } from '../src/components/Boton';
+import EntradaAnimada from '../src/components/EntradaAnimada';
+import LogoMarca from '../src/components/LogoMarca';
 import { useFormulario } from '../src/validation/useFormulario';
 import { validarRegistro, sugerirCorreo, requisitosClave } from '../src/validation/reglas';
 import { guardarPerfilLocal } from '../src/services/perfil';
@@ -22,7 +23,6 @@ import { mensajeErrorAuth } from '../src/validation/mensajes';
 import colors, { contraste } from '../src/theme/colors';
 import fonts from '../src/theme/fonts';
 
-// Los 5 requisitos de la clave, con el texto que ve el usuario
 const REQUISITOS = [
   ['largo', '8 caracteres o más'],
   ['mayuscula', 'Una mayúscula'],
@@ -32,20 +32,17 @@ const REQUISITOS = [
 ];
 
 export default function SignUp({ navigation }) {
-  // [S1.09] El formulario de registro: una cajita por campo, manejadas por useFormulario.
-  // [S1.11] Las validaciones están en reglas.js (validarRegistro) y los errores salen debajo de cada campo
   const { valores, errores, estado, esValido, cambiar, tocar, enviar } = useFormulario(
     { nombre: '', apellido: '', correo: '', telefono: '', clave: '', confirmar: '' },
     validarRegistro,
+    { okInmediato: true },
   );
-  const [cargando, setCargando] = useState(false); // true mientras Firebase crea la cuenta
-  const [errorFirebase, setErrorFirebase] = useState(null); // error que viene de Firebase (va arriba del botón)
+  const [cargando, setCargando] = useState(false);
+  const [errorFirebase, setErrorFirebase] = useState(null);
 
-  // Sugerencia si el correo parece mal escrito (ej. gmial.com → gmail.com)
   const sugerencia = sugerirCorreo(valores.correo);
   const requisitos = requisitosClave(valores.clave);
 
-  // (extra de Mateo) Arreglo del teclado en Android: cuando aparece, agrega espacio abajo para poder bajar
   const scrollViewRef = useRef(null);
   const apellidoRef = useRef(null);
   const correoRef = useRef(null);
@@ -53,12 +50,11 @@ export default function SignUp({ navigation }) {
   const claveRef = useRef(null);
   const confirmarRef = useRef(null);
   const [androidKeyboardPadding, setAndroidKeyboardPadding] = useState(0);
-  // Guardamos dónde está cada campo para bajar justo hasta él cuando lo tocás
   const posiciones = useRef({});
   const guardarY = (campo) => (e) => { posiciones.current[campo] = e.nativeEvent.layout.y; };
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') return undefined;
     const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
       setAndroidKeyboardPadding(e.endCoordinates ? e.endCoordinates.height : 280);
     });
@@ -76,20 +72,16 @@ export default function SignUp({ navigation }) {
     }, 120);
   };
 
-  // Se ejecuta al tocar "Crear cuenta"
   const handleSignUp = async () => {
-    if (cargando) return; // evita el doble toque
+    if (cargando) return;
     setErrorFirebase(null);
-    // Si algo está mal, enviar() marca todos los errores en rojo y cortamos acá (no se crea la cuenta)
     if (!enviar()) return;
 
     Keyboard.dismiss();
     setCargando(true);
     try {
-      // [S1.12] Creamos la cuenta en Firebase con el correo (sin espacios) y la clave tal cual
       const { user } = await createUserWithEmailAndPassword(auth, valores.correo.trim(), valores.clave);
       try {
-        // [S1.12] Guardamos "Nombre Apellido" en el displayName y el teléfono en el perfil local
         await updateProfile(user, { displayName: `${valores.nombre.trim()} ${valores.apellido.trim()}` });
         await guardarPerfilLocal(user.uid, {
           nombre: valores.nombre.trim(),
@@ -100,14 +92,11 @@ export default function SignUp({ navigation }) {
         console.log('No se pudo guardar el nombre:', e.code);
       }
       try {
-        // Mandamos el enlace de verificación al correo. Si esto falla, se puede reenviar desde la otra pantalla
         await sendEmailVerification(user);
       } catch (e) {
         console.log('No se pudo mandar el correo de verificación:', e.code);
       }
-      // No hace falta navegar: Navigation ve que hay sesión sin verificar y muestra "Verificá tu correo"
     } catch (error) {
-      // [S1.13] Pasamos el código de error de Firebase a un mensaje en castellano
       console.log('Error de registro:', error.code);
       setErrorFirebase(mensajeErrorAuth(error.code));
       setCargando(false);
@@ -115,9 +104,7 @@ export default function SignUp({ navigation }) {
   };
 
   return (
-    // [S1.14] KeyboardAvoidingView: en iPhone sube la pantalla cuando aparece el teclado
     <KeyboardAvoidingView style={styles.keyboardContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {/* [S1.14] ScrollView: deja deslizar el formulario, así el teclado no tapa los campos */}
       <ScrollView
         ref={scrollViewRef}
         contentContainerStyle={[
@@ -128,235 +115,254 @@ export default function SignUp({ navigation }) {
         keyboardDismissMode={Platform.OS === 'android' ? 'on-drag' : 'interactive'}
         showsVerticalScrollIndicator={false}
       >
-        {/* [S1.09] La tarjeta blanca con el formulario de registro */}
-        <View style={styles.card}>
-          {/* [S1.08] El logo del camión; "contain" hace que entre entero sin deformarse ni cortarse */}
-          <Image
-            source={require('../assets/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityLabel="Logo de Mudanzas Salta"
-          />
-
-          <Text style={styles.title} accessibilityRole="header">Crear Cuenta</Text>
-          <Text style={styles.subtitle}>Completá tus datos para sumarte a Mudanzas Salta</Text>
-
-          {/* [S1.09] Los campos del formulario. El error de cada uno aparece debajo, en rojo */}
-          <View style={styles.fila} onLayout={guardarY('nombre')}>
-            <CampoTexto
-              etiqueta="Nombre" icono="user" placeholder="Ej. María José"
-              valor={valores.nombre} onChangeText={(v) => cambiar('nombre', v)} onBlur={() => tocar('nombre')}
-              error={errores.nombre} estado={estado('nombre')}
-              maxLength={50}
-              autoComplete="given-name" textContentType="givenName"
-              returnKeyType="next" onSubmitEditing={() => apellidoRef.current?.focus()}
-              onFocus={() => bajarHasta('nombre')}
-            />
-          </View>
-
-          <View style={styles.fila} onLayout={guardarY('apellido')}>
-            <CampoTexto
-              ref={apellidoRef}
-              etiqueta="Apellido" icono="user" placeholder="Ej. Pérez-Gómez"
-              valor={valores.apellido} onChangeText={(v) => cambiar('apellido', v)} onBlur={() => tocar('apellido')}
-              error={errores.apellido} estado={estado('apellido')}
-              maxLength={80}
-              autoComplete="family-name" textContentType="familyName"
-              returnKeyType="next" onSubmitEditing={() => correoRef.current?.focus()}
-              onFocus={() => bajarHasta('apellido')}
-            />
-          </View>
-
-          <View style={styles.fila} onLayout={guardarY('correo')}>
-            <CampoTexto
-              ref={correoRef}
-              etiqueta="Correo electrónico" icono="envelope" placeholder="usuario@dominio.com"
-              valor={valores.correo}
-              onChangeText={(v) => cambiar('correo', v.toLowerCase())}
-              onBlur={() => tocar('correo')}
-              error={errores.correo} estado={estado('correo')}
-              keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
-              autoComplete="email" textContentType="emailAddress"
-              returnKeyType="next" onSubmitEditing={() => telefonoRef.current?.focus()}
-              onFocus={() => bajarHasta('correo')}
-            >
-              {/* Sugerencia: si tocás, se corrige solo */}
-              {sugerencia ? (
-                <TouchableOpacity
-                  onPress={() => { cambiar('correo', sugerencia); tocar('correo'); }}
-                  style={styles.sugerencia}
-                  accessibilityRole="button"
-                >
-                  <FontAwesome name="lightbulb-o" size={15} color={contraste.acentoClaro} />
-                  <Text style={styles.sugerenciaTexto}>
-                    ¿Quisiste decir <Text style={styles.sugerenciaCorreo}>{sugerencia}</Text>?
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </CampoTexto>
-          </View>
-
-          <View style={styles.fila} onLayout={guardarY('telefono')}>
-            <CampoTexto
-              ref={telefonoRef}
-              etiqueta="Teléfono" icono="phone" placeholder="10 dígitos o +549..."
-              valor={valores.telefono}
-              onChangeText={(v) => cambiar('telefono', v)}
-              onBlur={() => tocar('telefono')}
-              error={errores.telefono} estado={estado('telefono')}
-              keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber"
-              maxLength={13}
-              nota={
-                valores.telefono.startsWith('+')
-                  ? 'Formato internacional: entre 11 y 13 caracteres (+ y números)'
-                  : '10 dígitos sin espacios ni guiones (o empezá con "+" para internacional)'
-              }
-              returnKeyType="next" onSubmitEditing={() => claveRef.current?.focus()}
-              onFocus={() => bajarHasta('telefono')}
-            />
-          </View>
-
-          {/* [S1.10] Las dos claves tienen su ojito (secure) para ver lo que escribiste */}
-          <View style={styles.fila} onLayout={guardarY('clave')}>
-            <CampoTexto
-              ref={claveRef}
-              etiqueta="Contraseña" icono="lock" placeholder="Mínimo 8 caracteres" secure
-              valor={valores.clave} onChangeText={(v) => cambiar('clave', v)} onBlur={() => tocar('clave')}
-              error={errores.clave} estado={estado('clave')}
-              autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
-              returnKeyType="next" onSubmitEditing={() => confirmarRef.current?.focus()}
-              onFocus={() => bajarHasta('clave')}
-            >
-              {/* [S1.11] Lista de requisitos que se va tildando en verde mientras escribís */}
-              {valores.clave ? (
-                <View style={styles.requisitos}>
-                  {REQUISITOS.map(([clave, texto]) => (
-                    <View key={clave} style={styles.requisito}>
-                      <FontAwesome
-                        name={requisitos[clave] ? 'check-circle' : 'times-circle'} size={15}
-                        color={requisitos[clave] ? contraste.acentoPositivo : estado('clave') === 'error' ? colors.danger : colors.textLight}
-                      />
-                      <Text style={[styles.requisitoTexto, requisitos[clave] && styles.requisitoOk]}>{texto}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </CampoTexto>
-          </View>
-
-          <View style={styles.fila} onLayout={guardarY('confirmar')}>
-            <CampoTexto
-              ref={confirmarRef}
-              etiqueta="Confirmar contraseña" icono="lock" placeholder="Repetí tu contraseña" secure
-              valor={valores.confirmar} onChangeText={(v) => cambiar('confirmar', v)} onBlur={() => tocar('confirmar')}
-              error={errores.confirmar} estado={estado('confirmar')}
-              autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
-              returnKeyType="go" onSubmitEditing={handleSignUp}
-              onFocus={() => bajarHasta('confirmar')}
-            />
-          </View>
-
-          {/* Errores de Firebase (ej. el correo ya está registrado): en el formulario, no en un cartel */}
-          {errorFirebase ? (
-            <View style={styles.errorGeneral} accessibilityLiveRegion="polite">
-              <FontAwesome name="exclamation-circle" size={16} color={colors.danger} />
-              <Text style={styles.errorGeneralTexto}>{errorFirebase}</Text>
-            </View>
-          ) : null}
-
-          {/* [S1.09] Botón de registrarse: naranja apagado hasta que todo esté bien. Si lo tocás igual, te marca qué falta */}
-          <TouchableOpacity
-            style={[styles.button, !esValido && styles.buttonApagado]}
-            onPress={handleSignUp}
-            activeOpacity={0.85}
-            disabled={cargando}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !esValido || cargando, busy: cargando }}
-          >
-            {cargando ? (
-              <View style={styles.cargando}>
-                <ActivityIndicator size="small" color={!esValido ? contraste.deshabilitado : contraste.sobrePrimary} />
-                <Text style={[styles.buttonText, !esValido && styles.buttonTextApagado]}>Creando cuenta…</Text>
-              </View>
-            ) : (
-              <Text style={[styles.buttonText, !esValido && styles.buttonTextApagado]}>Crear cuenta</Text>
-            )}
-          </TouchableOpacity>
-          {!esValido ? <Text style={styles.ayudaBoton}>Completá todos los campos para crear tu cuenta</Text> : null}
-
-          {/* [S1.15] Enlace para volver al acceso: popTo('Acceso') vuelve a la pantalla que ya estaba (no abre otro) */}
-          <TouchableOpacity
-            style={styles.loginButton}
-            onPress={() => navigation.popTo('Acceso')}
-            activeOpacity={0.7}
-            disabled={cargando}
-            accessibilityRole="button"
-          >
-            <Text style={styles.loginText}>
-              ¿Ya tenés cuenta? <Text style={styles.loginTextBold}>Iniciá sesión</Text>
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.hero}>
+          <View style={styles.heroDecorA} accessible={false} />
+          <View style={styles.heroDecorB} accessible={false} />
+          <EntradaAnimada delay={0}>
+            <LogoMarca ancho={168} alto={78} style={styles.logoMarca} />
+          </EntradaAnimada>
+          <EntradaAnimada delay={50}>
+            <Text style={styles.eyebrow}>Registro</Text>
+            <Text style={styles.heroTitle} accessibilityRole="header">Creá tu cuenta</Text>
+            <Text style={styles.heroSubtitle}>Completá tus datos para empezar a usar la app.</Text>
+          </EntradaAnimada>
         </View>
+
+        <EntradaAnimada delay={100} style={styles.cardWrap}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Tus datos</Text>
+            <Text style={styles.cardSubtitle}>Solo te va a tomar un minuto.</Text>
+
+            <View style={styles.fila} onLayout={guardarY('nombre')}>
+              <CampoTexto
+                etiqueta="Nombre" icono="user" placeholder="Ej. María José"
+                valor={valores.nombre} onChangeText={(v) => cambiar('nombre', v)} onBlur={() => tocar('nombre')}
+                error={errores.nombre} estado={estado('nombre')}
+                requerido
+                maxLength={50}
+                autoComplete="given-name" textContentType="givenName"
+                returnKeyType="next" onSubmitEditing={() => apellidoRef.current?.focus()}
+                onFocus={() => bajarHasta('nombre')}
+              />
+            </View>
+
+            <View style={styles.fila} onLayout={guardarY('apellido')}>
+              <CampoTexto
+                ref={apellidoRef}
+                etiqueta="Apellido" icono="user" placeholder="Ej. Pérez-Gómez"
+                valor={valores.apellido} onChangeText={(v) => cambiar('apellido', v)} onBlur={() => tocar('apellido')}
+                error={errores.apellido} estado={estado('apellido')}
+                requerido
+                maxLength={80}
+                autoComplete="family-name" textContentType="familyName"
+                returnKeyType="next" onSubmitEditing={() => correoRef.current?.focus()}
+                onFocus={() => bajarHasta('apellido')}
+              />
+            </View>
+
+            <View style={styles.fila} onLayout={guardarY('correo')}>
+              <CampoTexto
+                ref={correoRef}
+                etiqueta="Correo electrónico" icono="envelope" placeholder="usuario@dominio.com"
+                valor={valores.correo}
+                onChangeText={(v) => cambiar('correo', v.toLowerCase())}
+                onBlur={() => tocar('correo')}
+                error={errores.correo} estado={estado('correo')}
+                requerido
+                keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+                autoComplete="email" textContentType="emailAddress"
+                returnKeyType="next" onSubmitEditing={() => telefonoRef.current?.focus()}
+                onFocus={() => bajarHasta('correo')}
+              >
+                {sugerencia ? (
+                  <Pressable
+                    onPress={() => { cambiar('correo', sugerencia); tocar('correo'); }}
+                    style={({ pressed }) => [styles.sugerencia, pressed && styles.presionado]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Usar correo sugerido ${sugerencia}`}
+                  >
+                    <FontAwesome name="lightbulb-o" size={15} color={contraste.acentoClaro} />
+                    <Text style={styles.sugerenciaTexto}>
+                      ¿Quisiste decir <Text style={styles.sugerenciaCorreo}>{sugerencia}</Text>?
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </CampoTexto>
+            </View>
+
+            <View style={styles.fila} onLayout={guardarY('telefono')}>
+              <CampoTexto
+                ref={telefonoRef}
+                etiqueta="Teléfono" icono="phone" placeholder="10 dígitos o +549..."
+                valor={valores.telefono}
+                onChangeText={(v) => cambiar('telefono', v)}
+                onBlur={() => tocar('telefono')}
+                error={errores.telefono} estado={estado('telefono')}
+                requerido
+                keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber"
+                maxLength={13}
+                nota={
+                  valores.telefono.startsWith('+')
+                    ? 'Formato internacional: entre 11 y 13 caracteres (+ y números)'
+                    : '10 dígitos sin espacios ni guiones (o empezá con "+" para internacional)'
+                }
+                returnKeyType="next" onSubmitEditing={() => claveRef.current?.focus()}
+                onFocus={() => bajarHasta('telefono')}
+              />
+            </View>
+
+            <View style={styles.fila} onLayout={guardarY('clave')}>
+              <CampoTexto
+                ref={claveRef}
+                etiqueta="Contraseña" icono="lock" placeholder="Mínimo 8 caracteres" secure
+                valor={valores.clave} onChangeText={(v) => cambiar('clave', v)} onBlur={() => tocar('clave')}
+                error={errores.clave} estado={estado('clave')}
+                requerido
+                autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
+                returnKeyType="next" onSubmitEditing={() => confirmarRef.current?.focus()}
+                onFocus={() => bajarHasta('clave')}
+              >
+                {valores.clave ? (
+                  <View style={styles.requisitos}>
+                    {REQUISITOS.map(([clave, texto]) => {
+                      const ok = requisitos[clave];
+                      const color = ok ? contraste.acentoPositivo : estado('clave') === 'error' ? colors.danger : colors.textLight;
+                      return (
+                        <View key={clave} style={styles.requisito}>
+                          <FontAwesome name={ok ? 'check-circle' : 'circle-o'} size={14} color={color} />
+                          <Text style={[styles.requisitoTexto, ok && styles.requisitoOk]}>{texto}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </CampoTexto>
+            </View>
+
+            <View style={styles.fila} onLayout={guardarY('confirmar')}>
+              <CampoTexto
+                ref={confirmarRef}
+                etiqueta="Confirmar contraseña" icono="lock" placeholder="Repetí tu contraseña" secure
+                valor={valores.confirmar} onChangeText={(v) => cambiar('confirmar', v)} onBlur={() => tocar('confirmar')}
+                error={errores.confirmar} estado={estado('confirmar')}
+                requerido
+                autoCapitalize="none" autoCorrect={false} autoComplete="new-password" textContentType="newPassword"
+                returnKeyType="go" onSubmitEditing={handleSignUp}
+                onFocus={() => bajarHasta('confirmar')}
+              />
+            </View>
+
+            {errorFirebase ? (
+              <View style={styles.errorGeneral} accessibilityLiveRegion="polite">
+                <FontAwesome name="exclamation-circle" size={16} color={colors.danger} />
+                <Text style={styles.errorGeneralTexto}>{errorFirebase}</Text>
+              </View>
+            ) : null}
+
+            <Boton
+              variant="primario"
+              onPress={handleSignUp}
+              deshabilitado={!esValido}
+              cargando={cargando}
+              accessibilityLabel="Crear cuenta"
+              style={styles.botonPrincipal}
+            >
+              <BotonIcono name="user-plus" />
+              <BotonTexto>{cargando ? 'Creando cuenta…' : 'Crear cuenta'}</BotonTexto>
+            </Boton>
+            {!esValido ? <Text style={styles.ayudaBoton}>Completá todos los campos para crear tu cuenta.</Text> : null}
+
+            <View style={styles.divisor}>
+              <View style={styles.divisorLinea} />
+              <Text style={styles.divisorTexto}>o</Text>
+              <View style={styles.divisorLinea} />
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [styles.loginButton, pressed && styles.presionado]}
+              onPress={() => navigation.popTo('Acceso')}
+              disabled={cargando}
+              accessibilityRole="button"
+              accessibilityLabel="Ir a iniciar sesión"
+            >
+              <Text style={styles.loginText}>
+                ¿Ya tenés cuenta? <Text style={styles.loginTextBold}>Iniciá sesión</Text>
+              </Text>
+            </Pressable>
+          </View>
+        </EntradaAnimada>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-// Estilos de la pantalla. Los colores salen de colors.js [S1.05] y las letras de fonts.js [S1.06]
 const styles = StyleSheet.create({
   keyboardContainer: { flex: 1, backgroundColor: colors.background },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', padding: 20, paddingVertical: 30 },
+  scrollContent: { flexGrow: 1, paddingBottom: 28 },
+  hero: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 72,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    overflow: 'hidden',
+  },
+  heroDecorA: {
+    position: 'absolute', width: 180, height: 180, borderRadius: 90,
+    backgroundColor: 'rgba(255,255,255,0.08)', top: -60, right: -30,
+  },
+  heroDecorB: {
+    position: 'absolute', width: 120, height: 120, borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.06)', bottom: 16, left: -35,
+  },
+  logoMarca: { alignSelf: 'flex-start', marginBottom: 20 },
+  eyebrow: {
+    fontFamily: fonts.medium, fontSize: 12, color: 'rgba(255,255,255,0.82)',
+    textTransform: 'uppercase', letterSpacing: 1,
+  },
+  heroTitle: { fontFamily: fonts.bold, fontSize: 30, color: contraste.sobrePrimary, marginTop: 6 },
+  heroSubtitle: { fontFamily: fonts.regular, fontSize: 14, color: 'rgba(255,255,255,0.9)', marginTop: 6, lineHeight: 21 },
+  cardWrap: { paddingHorizontal: 20, marginTop: -40 },
   card: {
     backgroundColor: colors.cardBackground,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
+    borderRadius: 24,
+    padding: 22,
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 500,
     alignSelf: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderLight,
     ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10 },
+      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16 },
       android: { elevation: 4 },
     }),
   },
-  logo: { width: 200, height: 95, marginBottom: 8 }, // [S1.08] 200 de ancho y 95 de alto
-  title: { fontFamily: fonts.bold, fontSize: 22, color: colors.textDark, textAlign: 'center' }, // [S1.06] Poppins negrita
-  subtitle: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted, marginBottom: 16, textAlign: 'center' },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.textDark },
+  cardSubtitle: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted, marginTop: 4, marginBottom: 20, lineHeight: 20 },
   fila: { width: '100%' },
-  sugerencia: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, minHeight: 32 },
-  sugerenciaTexto: { fontFamily: fonts.regular, fontSize: 13, color: colors.textDark },
-  sugerenciaCorreo: { fontFamily: fonts.bold, color: contraste.acentoClaro, textDecorationLine: 'underline' },
-  requisitos: { marginTop: 8, gap: 4 },
-  requisito: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sugerencia: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 36,
+    paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primarySoft,
+  },
+  sugerenciaTexto: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textDark },
+  sugerenciaCorreo: { fontFamily: fonts.bold, color: contraste.acentoClaro },
+  requisitos: { marginTop: 10, gap: 6 },
+  requisito: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   requisitoTexto: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-  requisitoOk: { color: contraste.acentoPositivo },
+  requisitoOk: { color: contraste.acentoPositivo, fontFamily: fonts.medium },
   errorGeneral: {
     flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%',
-    backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, marginTop: 4,
+    backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, marginTop: 8, marginBottom: 4,
   },
-  errorGeneralTexto: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: contraste.sobreDangerBg },
-  button: {
-    backgroundColor: colors.primary, // [S1.05] botón naranja de la marca
-    width: '100%',
-    minHeight: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    ...Platform.select({
-      ios: { shadowColor: colors.primary, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 5 },
-      android: { elevation: 3 },
-    }),
-  },
-  buttonApagado: { backgroundColor: colors.primarySoft, elevation: 0, shadowOpacity: 0 }, // naranja apagado hasta que el formulario esté bien
-  cargando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  // Blanco sobre el naranja (preferencia visual); naranja apagado sobre fondo naranja suave cuando está deshabilitado.
-  buttonText: { color: contraste.sobrePrimary, fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.5 },
-  buttonTextApagado: { color: contraste.deshabilitado },
-  ayudaBoton: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 6, textAlign: 'center' },
-  loginButton: { marginTop: 18, minHeight: 44, justifyContent: 'center' },
+  errorGeneralTexto: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: contraste.sobreDangerBg, lineHeight: 18 },
+  botonPrincipal: { marginTop: 14 },
+  ayudaBoton: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 8, textAlign: 'center' },
+  divisor: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, marginBottom: 6 },
+  divisorLinea: { flex: 1, height: 1, backgroundColor: colors.borderLight },
+  divisorTexto: { fontFamily: fonts.medium, fontSize: 12, color: colors.textLight, textTransform: 'uppercase' },
+  loginButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   loginText: { fontFamily: fonts.regular, color: colors.textMuted, fontSize: 14 },
-  loginTextBold: { fontFamily: fonts.bold, color: contraste.acentoClaro }, // [S1.05] "Iniciá sesión" en naranja oscuro
+  loginTextBold: { fontFamily: fonts.bold, color: contraste.acentoClaro },
+  presionado: { opacity: 0.75 },
 });

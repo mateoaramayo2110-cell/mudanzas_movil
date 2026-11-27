@@ -11,6 +11,8 @@ export const M = {
   nombreVacio: 'Escribí tu nombre',
   apellidoVacio: 'Escribí tu apellido',
   soloLetras: 'Solo puede contener letras, espacios y guiones',
+  nombreInvalido: 'Ingresá un nombre válido',
+  apellidoInvalido: 'Ingresá un apellido válido',
   largoNombre: 'Tiene que tener entre 2 y 50 caracteres',
   largoApellido: 'Tiene que tener entre 2 y 80 caracteres',
   textoCorto: 'Hasta 60 caracteres',

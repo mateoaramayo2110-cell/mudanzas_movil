@@ -2,36 +2,41 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 import useMovimientoReducido from '../hooks/useMovimientoReducido';
 
-// Entrada suave y única: opacidad + subida de 12 px, propiedades que anima la GPU.
-// Usa solo el Animated que ya trae React Native (sin librerías nuevas) y respeta
-// la preferencia de "reducir movimiento" del dispositivo.
-export default function EntradaAnimada({ children, delay = 0, style }) {
+// Entrada suave y única: opacidad + subida + escala leve, animadas por GPU.
+// Usa solo Animated de React Native y respeta "reducir movimiento".
+export default function EntradaAnimada({ children, delay = 0, style, distancia = 14 }) {
   const opacidad = useRef(new Animated.Value(0)).current;
-  const subida = useRef(new Animated.Value(12)).current;
+  const subida = useRef(new Animated.Value(distancia)).current;
+  const escala = useRef(new Animated.Value(0.985)).current;
   const reducirMovimiento = useMovimientoReducido();
 
   useEffect(() => {
     if (reducirMovimiento) {
       opacidad.setValue(1);
       subida.setValue(0);
+      escala.setValue(1);
       return undefined;
     }
     opacidad.setValue(0);
-    subida.setValue(12);
+    subida.setValue(distancia);
+    escala.setValue(0.985);
     const animacion = Animated.parallel([
       Animated.timing(opacidad, {
-        toValue: 1, duration: 420, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+        toValue: 1, duration: 460, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
       }),
       Animated.timing(subida, {
-        toValue: 0, duration: 420, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+        toValue: 0, duration: 460, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      }),
+      Animated.timing(escala, {
+        toValue: 1, duration: 460, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
       }),
     ]);
     animacion.start();
     return () => animacion.stop();
-  }, [opacidad, subida, delay, reducirMovimiento]);
+  }, [opacidad, subida, escala, delay, distancia, reducirMovimiento]);
 
   return (
-    <Animated.View style={[style, { opacity: opacidad, transform: [{ translateY: subida }] }]}>
+    <Animated.View style={[style, { opacity: opacidad, transform: [{ translateY: subida }, { scale: escala }] }]}>
       {children}
     </Animated.View>
   );

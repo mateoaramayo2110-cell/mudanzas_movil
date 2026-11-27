@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import { sendEmailVerification, signOut } from 'firebase/auth';
 import { auth } from '../src/config/firebaseConfig';
 import { useAuth } from '../src/auth/AuthContext';
+import LogoMarca from '../src/components/LogoMarca';
 import { mensajeErrorAuth } from '../src/validation/mensajes';
 import colors, { contraste } from '../src/theme/colors';
 import fonts from '../src/theme/fonts';
@@ -72,12 +73,7 @@ export default function VerificarCorreo() {
   return (
     <ScrollView contentContainerStyle={styles.contenido}>
       <View style={styles.tarjeta}>
-        <Image
-          source={require('../assets/logo.png')}
-          style={styles.logo}
-          resizeMode="contain"
-          accessibilityLabel="Logo de Mudanzas Salta"
-        />
+        <LogoMarca ancho={170} alto={76} variant="card" style={styles.logoMarca} />
         <FontAwesome name="envelope-open" size={42} color={contraste.acentoClaro} style={styles.sobre} />
         <Text style={styles.titulo} accessibilityRole="header">Verificá tu correo</Text>
         <Text style={styles.texto}>
@@ -159,7 +155,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, elevation: 4,
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10,
   },
-  logo: { width: 180, height: 80, marginBottom: 8 },
+  logoMarca: { marginBottom: 12 },
   sobre: { marginVertical: 8 },
   titulo: { fontFamily: fonts.bold, fontSize: 22, color: colors.textDark, marginBottom: 8 },
   texto: { fontFamily: fonts.regular, fontSize: 15, color: colors.textDark, textAlign: 'center', lineHeight: 22 },

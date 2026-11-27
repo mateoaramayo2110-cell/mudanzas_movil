@@ -1,40 +1,36 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  View, Text, Pressable, StyleSheet, Image, ScrollView, Platform, Animated,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { FontAwesome } from '@expo/vector-icons';
 import { signOut } from 'firebase/auth';
 import { auth } from '../src/config/firebaseConfig';
 import { useAuth } from '../src/auth/AuthContext';
+import { useMenu } from '../src/navigation/ContextoMenu';
 import { escucharVehiculos } from '../src/services/vehiculos';
 import { obtenerPerfilLocal } from '../src/services/perfil';
 import { resumirFlota } from '../src/utils/resumenFlota';
-import { useMenu } from '../src/navigation/ContextoMenu';
 import Avatar from '../src/components/Avatar';
 import Boton, { BotonIcono, BotonTexto } from '../src/components/Boton';
-import EntradaAnimada from '../src/components/EntradaAnimada';
 import Esqueleto from '../src/components/Esqueleto';
 import { FilasFlotaSkeleton, ResumenSkeleton } from '../src/components/HomeSkeleton';
+import EntradaAnimada from '../src/components/EntradaAnimada';
+import LogoMarca from '../src/components/LogoMarca';
 import ModalConfirmar from '../src/components/ModalConfirmar';
 import useMovimientoReducido from '../src/hooks/useMovimientoReducido';
 import colors, { contraste } from '../src/theme/colors';
 import fonts from '../src/theme/fonts';
 
-const PERFIL_VACIO = { nombre: '', apellido: '', fotoPerfil: null };
+const PERFIL_VACIO = {
+  nombre: '', apellido: '', telefono: '', ciudad: '', puesto: '', fotoPerfil: null,
+};
 
-const SOMBRA = Platform.select({
-  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.09, shadowRadius: 16 },
-  android: { elevation: 6 },
+const sombraSuave = Platform.select({
+  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 14 },
+  android: { elevation: 4 },
 });
 
-const CHIPS_ESTADO = {
-  'Disponible': { fondo: { backgroundColor: colors.successBg }, texto: { color: contraste.acentoPositivo } },
-  'En Viaje': { fondo: { backgroundColor: colors.primarySoft }, texto: { color: contraste.acentoClaro } },
-  'En Mantenimiento': { fondo: { backgroundColor: colors.warning }, texto: { color: colors.textDark } },
-  'Fuera de Servicio': { fondo: { backgroundColor: colors.dangerBg }, texto: { color: contraste.sobreDangerBg } },
-};
-const CHIP_DEFECTO = { fondo: { backgroundColor: colors.borderLight }, texto: { color: colors.textDark } };
 const ETIQUETA_ESTADO = {
   'Disponible': 'Disponible',
   'En Viaje': 'En viaje',
@@ -42,52 +38,75 @@ const ETIQUETA_ESTADO = {
   'Fuera de Servicio': 'Fuera de servicio',
 };
 
-function saludoPorHora() {
-  const hora = new Date().getHours();
-  if (hora < 12) return 'Buen día';
-  if (hora < 19) return 'Buenas tardes';
-  return 'Buenas noches';
-}
+const CHIPS_ESTADO = {
+  'Disponible': { fondo: { backgroundColor: colors.successBg }, texto: { color: contraste.acentoPositivo } },
+  'En Viaje': { fondo: { backgroundColor: colors.primarySoft }, texto: { color: contraste.acentoClaro } },
+  'En Mantenimiento': { fondo: { backgroundColor: '#FFF8E1' }, texto: { color: '#8A6500' } },
+  'Fuera de Servicio': { fondo: { backgroundColor: colors.dangerBg }, texto: { color: contraste.sobreDangerBg } },
+};
+const CHIP_DEFECTO = { fondo: { backgroundColor: colors.borderLight }, texto: { color: colors.textDark } };
 
-// Punto "en vivo": un pulso de opacidad, nunca de tamaño. Si el usuario pide
-// reducir movimiento, queda fijo en su estado final, sin animación.
-function PuntoVivo() {
-  const opacidad = useRef(new Animated.Value(1)).current;
+const FRASE_CIFRA = {
+  'Disponibles': 'disponibles',
+  'En viaje': 'en viaje',
+  'Mantenimiento': 'en mantenimiento',
+};
+
+function PressableAnimado({ children, style, onPress, accessibilityRole = 'button', accessibilityLabel, hitSlop, disabled }) {
+  const escala = useRef(new Animated.Value(1)).current;
   const reducirMovimiento = useMovimientoReducido();
 
-  useEffect(() => {
-    if (reducirMovimiento) {
-      opacidad.setValue(1);
-      return undefined;
-    }
-    const pulso = Animated.loop(Animated.sequence([
-      Animated.timing(opacidad, { toValue: 0.3, duration: 720, useNativeDriver: true }),
-      Animated.timing(opacidad, { toValue: 1, duration: 720, useNativeDriver: true }),
-    ]));
-    pulso.start();
-    return () => pulso.stop();
-  }, [opacidad, reducirMovimiento]);
+  const alPresionar = () => {
+    if (reducirMovimiento || disabled) return;
+    Animated.spring(escala, { toValue: 0.985, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
+  };
 
-  return <Animated.View style={[styles.puntoVivo, { opacity: opacidad }]} />;
+  const alSoltar = () => {
+    if (reducirMovimiento || disabled) return;
+    Animated.spring(escala, { toValue: 1, useNativeDriver: true, speed: 28, bounciness: 5 }).start();
+  };
+
+  return (
+    <Pressable
+      onPress={disabled ? undefined : onPress}
+      onPressIn={alPresionar}
+      onPressOut={alSoltar}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={hitSlop}
+      disabled={disabled}
+    >
+      <Animated.View style={[style, { transform: [{ scale: escala }] }]}>
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
 }
 
-const Cifra = memo(function Cifra({ valor, etiqueta, tono }) {
+function Cifra({ valor, etiqueta, tono, icono }) {
+  const unidad = valor === 1 ? 'vehículo' : 'vehículos';
   return (
-    <View style={styles.cifra} accessible accessibilityLabel={`${valor} vehículos ${etiqueta.toLowerCase()}`}>
-      <Text style={[styles.cifraNumero, tono]}>{valor}</Text>
+    <View
+      style={styles.cifra}
+      accessible
+      accessibilityLabel={`${valor} ${unidad} ${FRASE_CIFRA[etiqueta] || ''}`.trim()}
+    >
+      <View style={[styles.cifraIcono, tono.fondo]} accessible={false}>
+        <FontAwesome name={icono} size={13} color={tono.color} />
+      </View>
+      <Text style={[styles.cifraNumero, { color: tono.color }]}>{valor}</Text>
       <Text style={styles.cifraEtiqueta}>{etiqueta}</Text>
     </View>
   );
-});
+}
 
-const FilaEnRuta = memo(function FilaEnRuta({ vehiculo, onPress }) {
+function FilaVehiculo({ vehiculo, onPress }) {
   const chip = CHIPS_ESTADO[vehiculo.estado] || CHIP_DEFECTO;
   return (
-    <Pressable
-      style={({ pressed }) => [styles.filaVehiculo, pressed && styles.presionado]}
+    <PressableAnimado
+      style={styles.filaVehiculo}
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Ver ${vehiculo.patente}, ${vehiculo.marcaModelo}`}
+      accessibilityLabel={`Ver vehículo ${vehiculo.patente}, ${vehiculo.marcaModelo}`}
     >
       {vehiculo.foto ? (
         <Image source={{ uri: vehiculo.foto }} style={styles.miniatura} />
@@ -103,9 +122,10 @@ const FilaEnRuta = memo(function FilaEnRuta({ vehiculo, onPress }) {
       <View style={[styles.chip, chip.fondo]}>
         <Text style={[styles.chipTexto, chip.texto]}>{ETIQUETA_ESTADO[vehiculo.estado] || vehiculo.estado}</Text>
       </View>
-    </Pressable>
+      <FontAwesome name="chevron-right" size={12} color={colors.textLight} style={styles.filaChevron} />
+    </PressableAnimado>
   );
-});
+}
 
 export default function Inicio({ navigation, route }) {
   const { usuario } = useAuth();
@@ -117,7 +137,6 @@ export default function Inicio({ navigation, route }) {
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [errorSalida, setErrorSalida] = useState(null);
-  const saludo = useMemo(saludoPorHora, []);
 
   useFocusEffect(useCallback(() => {
     let activo = true;
@@ -127,7 +146,6 @@ export default function Inicio({ navigation, route }) {
     return () => { activo = false; };
   }, [usuario]));
 
-  // Una sola escucha mientras el inicio está a la vista: la lista no duplica listeners.
   useFocusEffect(useCallback(() => escucharVehiculos(
     (lista) => { setFlota(lista); setErrorFlota(false); },
     () => { setFlota((actual) => actual ?? []); setErrorFlota(true); },
@@ -147,8 +165,7 @@ export default function Inicio({ navigation, route }) {
 
   const resumen = useMemo(() => resumirFlota(flota ?? []), [flota]);
   const nombre = perfil.nombre || String(usuario?.displayName || '').split(' ')[0] || 'operador';
-  const nombreCompleto = [perfil.nombre, perfil.apellido].filter(Boolean).join(' ')
-    || usuario?.displayName || 'Tu perfil';
+  const nombreCompleto = [perfil.nombre, perfil.apellido].filter(Boolean).join(' ') || usuario?.displayName || 'Tu perfil';
   const cargandoFlota = flota === null;
 
   const handleLogOut = async () => {
@@ -168,109 +185,119 @@ export default function Inicio({ navigation, route }) {
     <ScrollView
       style={styles.pantalla}
       contentContainerStyle={styles.contenido}
+      contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.hero}>
-        <View style={styles.heroBrillo} accessible={false} />
-        <View style={styles.heroFranja} accessible={false} />
-        <View style={styles.heroSuperior}>
-          <View style={styles.pillLogo}>
-            <Image
-              source={require('../assets/logo.png')}
-              style={styles.logo}
-              resizeMode="contain"
-              accessibilityLabel="Logo de Mudanzas Salta"
+      <View style={styles.franja}>
+        <View style={styles.franjaDecorA} accessible={false} />
+        <View style={styles.franjaDecorB} accessible={false} />
+        <EntradaAnimada delay={0}>
+          <View style={styles.franjaSuperior}>
+            <LogoMarca
+              ancho={168}
+              alto={62}
+              style={styles.logoMarca}
+              imagenStyle={styles.logoImagen}
             />
+            <Pressable
+              style={({ pressed }) => [styles.botonAvatar, pressed && styles.presionado]}
+              onPress={() => irA('Perfil')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Mi Perfil"
+            >
+              <Avatar uri={perfil.fotoPerfil} nombre={nombreCompleto} tamano={46} estilo={styles.avatarBorde} />
+            </Pressable>
           </View>
-          <Pressable
-            style={({ pressed }) => [styles.avatarBoton, pressed && styles.presionado]}
-            onPress={() => irA('Perfil')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Abrir Mi Perfil"
-          >
-            <Avatar uri={perfil.fotoPerfil} nombre={nombreCompleto} tamano={42} />
-          </Pressable>
-        </View>
-        <Text style={styles.overline}>CENTRO DE OPERACIONES · SALTA</Text>
-        <Text style={styles.saludo} accessibilityRole="header">{saludo}, {nombre}.</Text>
-        <Text style={styles.heroSubtitulo}>Tu flota, en un vistazo.</Text>
+        </EntradaAnimada>
+        <EntradaAnimada delay={50}>
+          <Text style={styles.bienvenida}>Bienvenido</Text>
+          <Text style={styles.saludo} accessibilityRole="header">Hola, {nombre}</Text>
+          <Text style={styles.subtitulo}>Gestioná tu flota y mantené todo bajo control.</Text>
+        </EntradaAnimada>
       </View>
 
       <View style={styles.contenedor}>
         {cargandoFlota ? (
-          <Esqueleto etiqueta="Cargando el pulso de la flota…" estilo={styles.tarjetaPulso}>
+          <Esqueleto etiqueta="Cargando el resumen de la flota…" estilo={styles.tarjetaPulso}>
             <ResumenSkeleton />
           </Esqueleto>
         ) : (
-          <EntradaAnimada delay={40} style={styles.tarjetaPulso}>
-            <View style={styles.pulsoCabecera}>
-              <Text style={styles.etiquetaPulso}>Pulso de la flota</Text>
-              <View style={styles.enVivo}>
-                <PuntoVivo />
-                <Text style={styles.enVivoTexto}>EN VIVO</Text>
+          <EntradaAnimada delay={90} style={styles.tarjetaPulso}>
+            <View style={styles.encabezadoPulso}>
+              <View>
+                <Text style={styles.etiquetaPulso}>Pulso de la flota</Text>
+                <Text style={styles.subEtiquetaPulso}>Resumen en tiempo real</Text>
+              </View>
+              <View style={styles.iconoPulso} accessible={false}>
+                <FontAwesome name="dashboard" size={16} color={contraste.acentoClaro} />
               </View>
             </View>
-            <View style={styles.pulsoPrincipal}>
-              <Text style={styles.pulsoNumero}>{resumen.total}</Text>
-              <Text style={styles.pulsoDetalle}>
-                {resumen.total === 1 ? 'vehículo activo en la flota' : 'vehículos activos en la flota'}
-              </Text>
-            </View>
             <View style={styles.cifras}>
-              <Cifra valor={resumen.disponibles} etiqueta="Disponibles" tono={styles.numeroOk} />
-              <View style={styles.separador} />
-              <Cifra valor={resumen.enViaje} etiqueta="En viaje" tono={styles.numeroRuta} />
-              <View style={styles.separador} />
-              <Cifra valor={resumen.mantenimiento} etiqueta="Mantenimiento" tono={styles.numeroMantenimiento} />
+              <Cifra
+                valor={resumen.disponibles}
+                etiqueta="Disponibles"
+                icono="check-circle"
+                tono={{ color: contraste.acentoPositivo, fondo: colors.successBg }}
+              />
+              <View style={styles.separadorCifras} />
+              <Cifra
+                valor={resumen.enViaje}
+                etiqueta="En viaje"
+                icono="road"
+                tono={{ color: contraste.acentoClaro, fondo: colors.primarySoft }}
+              />
+              <View style={styles.separadorCifras} />
+              <Cifra
+                valor={resumen.mantenimiento}
+                etiqueta="Mantenimiento"
+                icono="wrench"
+                tono={{ color: '#8A6500', fondo: '#FFF8E1' }}
+              />
             </View>
             {errorFlota ? (
-              <Text style={styles.avisoFlota} accessibilityLiveRegion="polite">
-                No pudimos actualizar el resumen. Probá de nuevo en unos minutos.
-              </Text>
+              <View style={styles.avisoFlotaWrap}>
+                <FontAwesome name="exclamation-circle" size={13} color={colors.textMuted} />
+                <Text style={styles.avisoFlota} accessibilityLiveRegion="polite">
+                  No pudimos actualizar el resumen. Probá de nuevo en unos minutos.
+                </Text>
+              </View>
             ) : null}
           </EntradaAnimada>
         )}
 
         {aviso ? (
-          <EntradaAnimada delay={80} style={styles.aviso}>
+          <EntradaAnimada delay={0} style={styles.aviso}>
             <FontAwesome name="check-circle" size={16} color={contraste.acentoPositivo} />
             <Text style={styles.avisoTexto} accessibilityLiveRegion="polite">{aviso}</Text>
           </EntradaAnimada>
         ) : null}
 
-        <EntradaAnimada delay={120} style={styles.acciones}>
-          <Pressable
-            style={({ pressed }) => [styles.accion, pressed && styles.presionado]}
+        <EntradaAnimada delay={140} style={styles.acciones}>
+          <Boton
+            variant="primario"
             onPress={() => irA('Vehiculos')}
-            accessibilityRole="button"
-            accessibilityLabel="Abrir la lista de vehículos"
+            accessibilityLabel="Gestionar flota de vehículos"
           >
-            <View style={styles.accionIcono}>
-              <FontAwesome name="truck" size={20} color={contraste.acentoClaro} />
-            </View>
-            <Text style={styles.accionTitulo}>Flota completa</Text>
-            <Text style={styles.accionDetalle}>Ver, editar y dar de baja</Text>
-            <FontAwesome style={styles.accionFlecha} name="arrow-right" size={14} color={colors.textLight} />
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [styles.accion, pressed && styles.presionado]}
+            <BotonIcono name="truck" />
+            <BotonTexto>Gestionar flota</BotonTexto>
+          </Boton>
+          <Boton
+            variant="secundario"
             onPress={() => navigation.navigate('FormularioVehiculo')}
-            accessibilityRole="button"
             accessibilityLabel="Agregar un vehículo nuevo"
           >
-            <View style={styles.accionIcono}>
-              <FontAwesome name="plus" size={20} color={contraste.acentoClaro} />
-            </View>
-            <Text style={styles.accionTitulo}>Nuevo vehículo</Text>
-            <Text style={styles.accionDetalle}>Cargar patente y datos</Text>
-            <FontAwesome style={styles.accionFlecha} name="arrow-right" size={14} color={colors.textLight} />
-          </Pressable>
+            <BotonIcono name="plus" />
+            <BotonTexto>Agregar vehículo</BotonTexto>
+          </Boton>
         </EntradaAnimada>
 
-        <EntradaAnimada delay={170} style={styles.seccion}>
+        <EntradaAnimada delay={200} style={styles.seccion}>
           <View style={styles.encabezadoSeccion}>
-            <Text style={styles.tituloSeccion} accessibilityRole="header">En ruta</Text>
+            <View>
+              <Text style={styles.tituloSeccion} accessibilityRole="header">En movimiento</Text>
+              <Text style={styles.subtituloSeccion}>Vehículos activos de tu flota</Text>
+            </View>
             <Boton
               variant="enlace"
               onPress={() => irA('Vehiculos')}
@@ -280,38 +307,49 @@ export default function Inicio({ navigation, route }) {
               <BotonTexto>Ver todos</BotonTexto>
             </Boton>
           </View>
-          {cargandoFlota ? (
-            <Esqueleto etiqueta="Cargando los vehículos en ruta…">
-              <FilasFlotaSkeleton />
-            </Esqueleto>
-          ) : resumen.enRuta.length === 0 ? (
-            <View style={styles.vacio}>
-              <FontAwesome name="route" size={22} color={colors.textLight} />
-              <Text style={styles.vacioTexto}>Todavía no hay vehículos. Cargá el primero para empezar.</Text>
-            </View>
-          ) : (
-            resumen.enRuta.map((vehiculo) => (
-              <FilaEnRuta
-                key={vehiculo.patente}
-                vehiculo={vehiculo}
-                onPress={() => irA('Vehiculos')}
-              />
-            ))
-          )}
+
+          <View style={styles.listaCard}>
+            {cargandoFlota ? (
+              <Esqueleto etiqueta="Cargando la flota…">
+                <FilasFlotaSkeleton />
+              </Esqueleto>
+            ) : resumen.enRuta.length === 0 ? (
+              <View style={styles.vacio}>
+                <View style={styles.vacioIcono} accessible={false}>
+                  <FontAwesome name="truck" size={22} color={contraste.acentoClaro} />
+                </View>
+                <Text style={styles.vacioTitulo}>Sin vehículos en movimiento</Text>
+                <Text style={styles.vacioTexto}>Cuando cargues vehículos, vas a ver acá los que estén activos.</Text>
+              </View>
+            ) : (
+              resumen.enRuta.map((vehiculo, index) => (
+                <EntradaAnimada key={vehiculo.patente} delay={220 + index * 50}>
+                  <FilaVehiculo vehiculo={vehiculo} onPress={() => irA('Vehiculos')} />
+                </EntradaAnimada>
+              ))
+            )}
+          </View>
         </EntradaAnimada>
 
-        <EntradaAnimada delay={220} style={styles.pie}>
-          <Boton
-            variant="enlacePeligro"
-            onPress={() => { setErrorSalida(null); setConfirmarSalida(true); }}
-            accessibilityLabel="Cerrar sesión"
-          >
-            <BotonIcono name="sign-out" />
-            <BotonTexto>Cerrar sesión</BotonTexto>
-          </Boton>
-          {errorSalida ? (
-            <Text style={styles.errorSalida} accessibilityLiveRegion="polite">{errorSalida}</Text>
-          ) : null}
+        <EntradaAnimada delay={320} style={styles.seccionSesion}>
+          <View style={styles.sesionCard}>
+            <View style={styles.sesionInfo}>
+              <Text style={styles.sesionTitulo}>Sesión</Text>
+              <Text style={styles.sesionTexto}>Cerrá sesión de forma segura en este dispositivo.</Text>
+            </View>
+            <Boton
+              variant="peligro"
+              onPress={() => { setErrorSalida(null); setConfirmarSalida(true); }}
+              accessibilityLabel="Cerrar sesión"
+              style={styles.botonSalir}
+            >
+              <BotonIcono name="sign-out" />
+              <BotonTexto>Cerrar sesión</BotonTexto>
+            </Boton>
+            {errorSalida ? (
+              <Text style={styles.errorSalida} accessibilityLiveRegion="polite">{errorSalida}</Text>
+            ) : null}
+          </View>
         </EntradaAnimada>
       </View>
 
@@ -331,93 +369,111 @@ export default function Inicio({ navigation, route }) {
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colors.background },
-  contenido: { paddingBottom: 28 },
+  contenido: { paddingBottom: 36 },
   contenedor: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 20 },
-
-  hero: {
-    backgroundColor: colors.hero, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 66,
-    borderBottomLeftRadius: 30, borderBottomRightRadius: 30, overflow: 'hidden',
+  franja: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 64,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    overflow: 'hidden',
   },
-  heroBrillo: {
-    position: 'absolute', width: 260, height: 260, borderRadius: 130, right: -80, top: -110,
-    backgroundColor: colors.primary, opacity: 0.22,
+  franjaDecorA: {
+    position: 'absolute', width: 180, height: 180, borderRadius: 90,
+    backgroundColor: 'rgba(255,255,255,0.08)', top: -60, right: -30,
   },
-  heroFranja: {
-    position: 'absolute', width: 180, height: 180, right: 46, top: 90,
-    backgroundColor: colors.primaryDark, opacity: 0.12, transform: [{ rotate: '28deg' }], borderRadius: 28,
+  franjaDecorB: {
+    position: 'absolute', width: 120, height: 120, borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.06)', bottom: 20, left: -40,
   },
-  heroSuperior: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pillLogo: {
-    width: 126, height: 48, borderRadius: 14, backgroundColor: colors.cardBackground,
-    padding: 6, justifyContent: 'center',
+  franjaSuperior: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  logoMarca: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18,
   },
-  logo: { width: 112, height: 38 },
-  avatarBoton: { borderRadius: 22, borderWidth: 2, borderColor: colors.primary },
-  overline: {
-    fontFamily: fonts.semiBold, fontSize: 10, letterSpacing: 1.4,
-    color: colors.primaryLight, marginTop: 26,
+  logoImagen: { maxWidth: '100%' },
+  botonAvatar: { borderRadius: 26 },
+  avatarBorde: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.45)' },
+  bienvenida: {
+    fontFamily: fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.85)',
+    marginTop: 24, letterSpacing: 0.4, textTransform: 'uppercase',
   },
-  saludo: { fontFamily: fonts.bold, fontSize: 28, color: colors.textWhite, marginTop: 6 },
-  heroSubtitulo: { fontFamily: fonts.regular, fontSize: 14, color: colors.textWhite, opacity: 0.82, marginTop: 4 },
-
+  saludo: { fontFamily: fonts.bold, fontSize: 30, color: contraste.sobrePrimary, marginTop: 4 },
+  subtitulo: { fontFamily: fonts.regular, fontSize: 14, color: 'rgba(255,255,255,0.9)', marginTop: 6, lineHeight: 20 },
   tarjetaPulso: {
-    backgroundColor: colors.cardBackground, borderRadius: 22, borderWidth: 1,
-    borderColor: colors.border, padding: 18, marginTop: -40, ...SOMBRA,
+    backgroundColor: colors.cardBackground,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    padding: 20,
+    marginTop: -38,
+    ...sombraSuave,
   },
-  pulsoCabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  etiquetaPulso: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.textDark },
-  enVivo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  puntoVivo: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
-  enVivoTexto: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: contraste.acentoPositivo },
-  pulsoPrincipal: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 10 },
-  pulsoNumero: {
-    fontFamily: fonts.bold, fontSize: 44, lineHeight: 50, color: colors.textDark, fontVariant: ['tabular-nums'],
+  encabezadoPulso: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 18 },
+  etiquetaPulso: { fontFamily: fonts.bold, fontSize: 17, color: colors.textDark },
+  subEtiquetaPulso: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  iconoPulso: {
+    width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primarySoft,
+    alignItems: 'center', justifyContent: 'center',
   },
-  pulsoDetalle: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
-  cifras: { flexDirection: 'row', alignItems: 'center', marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.borderLight },
-  cifra: { flex: 1, alignItems: 'center', gap: 2 },
-  cifraNumero: {
-    fontFamily: fonts.bold, fontSize: 24, color: colors.textDark, fontVariant: ['tabular-nums'],
+  cifras: { flexDirection: 'row', alignItems: 'stretch' },
+  cifra: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 2 },
+  cifraIcono: {
+    width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 2,
   },
-  cifraEtiqueta: { fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted, textAlign: 'center' },
-  separador: { width: 1, height: 32, backgroundColor: colors.borderLight },
-  avisoFlota: {
-    fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 12,
+  cifraNumero: { fontFamily: fonts.bold, fontSize: 28, fontVariant: ['tabular-nums'] },
+  cifraEtiqueta: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted, textAlign: 'center' },
+  separadorCifras: { width: 1, backgroundColor: colors.borderLight, marginVertical: 4 },
+  avisoFlotaWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14,
+    paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.borderLight,
   },
+  avisoFlota: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, lineHeight: 17 },
   aviso: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, marginTop: 12,
-    backgroundColor: colors.successBg, borderRadius: 12, borderWidth: 1, borderColor: contraste.acentoPositivo,
+    flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, marginTop: 14,
+    backgroundColor: colors.successBg, borderRadius: 14, borderWidth: 1, borderColor: '#BFE3D5',
   },
   avisoTexto: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: contraste.acentoPositivo },
-
-  acciones: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  accion: {
-    flex: 1, minWidth: 0, backgroundColor: colors.cardBackground, borderRadius: 18,
-    borderWidth: 1, borderColor: colors.borderLight, padding: 14, gap: 4, ...SOMBRA,
+  acciones: { gap: 10, marginTop: 18 },
+  seccion: { marginTop: 28 },
+  encabezadoSeccion: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12, gap: 12 },
+  tituloSeccion: { fontFamily: fonts.bold, fontSize: 18, color: colors.textDark },
+  subtituloSeccion: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  listaCard: {
+    backgroundColor: colors.cardBackground, borderRadius: 20, borderWidth: 1, borderColor: colors.borderLight,
+    paddingHorizontal: 14, paddingVertical: 4, ...sombraSuave,
   },
-  accionIcono: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  accionTitulo: { fontFamily: fonts.bold, fontSize: 14, color: colors.textDark },
-  accionDetalle: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMuted },
-  accionFlecha: { position: 'absolute', right: 12, top: 16 },
-
-  seccion: { marginTop: 30 },
-  encabezadoSeccion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  tituloSeccion: { fontFamily: fonts.bold, fontSize: 17, color: colors.textDark },
   filaVehiculo: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 66,
-    borderBottomWidth: 1, borderBottomColor: colors.borderLight,
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72,
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.borderLight,
   },
-  miniatura: { width: 44, height: 44, borderRadius: 12 },
+  miniatura: { width: 46, height: 46, borderRadius: 14 },
   miniaturaVacia: { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   filaDatos: { flex: 1, minWidth: 0, gap: 2 },
-  filaPatente: { fontFamily: fonts.bold, fontSize: 15, color: colors.textDark, letterSpacing: 0.6 },
+  filaPatente: { fontFamily: fonts.bold, fontSize: 15, color: colors.textDark, letterSpacing: 0.5 },
   filaModelo: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-  chip: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12 },
+  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, maxWidth: 118 },
   chipTexto: { fontFamily: fonts.semiBold, fontSize: 11 },
-  vacio: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 18 },
-  vacioTexto: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, lineHeight: 19 },
-
-  pie: { alignItems: 'center', marginTop: 22 },
-  errorSalida: { fontFamily: fonts.medium, fontSize: 12, color: colors.danger, textAlign: 'center', marginTop: 4 },
+  filaChevron: { marginLeft: 2 },
+  vacio: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 12 },
+  vacioIcono: {
+    width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primarySoft,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+  },
+  vacioTitulo: { fontFamily: fonts.bold, fontSize: 15, color: colors.textDark, textAlign: 'center' },
+  vacioTexto: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19, marginTop: 4, maxWidth: 280 },
+  seccionSesion: { marginTop: 28 },
+  sesionCard: {
+    backgroundColor: colors.cardBackground, borderRadius: 20, borderWidth: 1, borderColor: '#F3CACA',
+    padding: 18, ...sombraSuave,
+  },
+  sesionInfo: { marginBottom: 14 },
+  sesionTitulo: { fontFamily: fonts.bold, fontSize: 16, color: colors.textDark },
+  sesionTexto: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 4, lineHeight: 19 },
+  botonSalir: { width: '100%' },
+  errorSalida: { fontFamily: fonts.medium, fontSize: 12, color: colors.danger, textAlign: 'center', marginTop: 10 },
   presionado: { opacity: 0.82 },
 });

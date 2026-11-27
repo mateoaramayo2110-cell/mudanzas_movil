@@ -5,7 +5,10 @@ export { estadoCampo };
 
 // Hook que maneja un formulario entero: los valores, qué campos ya tocaste y los errores.
 // "validar" es una de las funciones de reglas.js (validarRegistro, validarLogin, validarVehiculo…)
-export function useFormulario(inicial, validar) {
+// opciones.okInmediato: muestra verde apenas el valor es válido (usar solo donde se pida, ej. SignUp).
+// opciones.mostrarOk: false oculta el estado verde (ej. login por seguridad).
+export function useFormulario(inicial, validar, opciones = {}) {
+  const { okInmediato = false, mostrarOk = true } = opciones;
   const [valores, setValores] = useState(inicial);
   const [tocados, setTocados] = useState({}); // campos de los que ya saliste
   const [enviado, setEnviado] = useState(false); // ¿ya tocaste el botón?
@@ -14,7 +17,14 @@ export function useFormulario(inicial, validar) {
   const todos = useMemo(() => validar(valores), [valores, validar]);
 
   const estado = (campo) =>
-    estadoCampo({ error: todos[campo], tocado: !!tocados[campo], enviado, valor: valores[campo] });
+    estadoCampo({
+      error: todos[campo],
+      tocado: !!tocados[campo],
+      enviado,
+      valor: valores[campo],
+      okInmediato,
+      mostrarOk,
+    });
 
   // Solo mostramos el error de los campos que ya corresponde mostrar
   const errores = Object.fromEntries(

@@ -5,17 +5,20 @@ import colors from '../theme/colors';
 
 const DATOS = [0, 1, 2, 3, 4];
 
-function CampoSkeleton() {
+function FilaSkeleton() {
   return (
-    <View style={styles.campo}>
-      <Hueso forma="corta" estilo={styles.etiqueta} />
-      <Hueso forma="caja" />
+    <View style={styles.fila}>
+      <Hueso estilo={styles.icono} />
+      <View style={styles.filaTexto}>
+        <Hueso forma="corta" estilo={styles.etiqueta} />
+        <Hueso forma="linea" estilo={styles.valor} />
+      </View>
     </View>
   );
 }
 
 // "Mi Perfil" se dibuja completo antes de cargar los datos del dispositivo:
-// avatar, tarjeta de datos personales, cuenta y botón de guardar.
+// avatar, tarjetas de información y botón de editar.
 function PerfilSkeletonBase() {
   return (
     <Esqueleto etiqueta="Cargando tu perfil…" estilo={styles.contenedor}>
@@ -27,12 +30,12 @@ function PerfilSkeletonBase() {
 
       <View style={styles.tarjeta}>
         <Hueso forma="corta" estilo={styles.titulo} />
-        {DATOS.map((i) => <CampoSkeleton key={i} />)}
+        {DATOS.map((i) => <FilaSkeleton key={i} />)}
       </View>
 
       <View style={styles.tarjeta}>
         <Hueso forma="corta" estilo={styles.titulo} />
-        <CampoSkeleton />
+        <FilaSkeleton />
         <Hueso forma="media" estilo={styles.verificado} />
       </View>
 
@@ -53,8 +56,14 @@ const styles = StyleSheet.create({
     padding: 18, marginBottom: 14,
   },
   titulo: { height: 14, marginBottom: 14 },
-  campo: { gap: 8, marginBottom: 14 },
-  etiqueta: { height: 12 },
-  verificado: { height: 12 },
+  fila: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.borderLight,
+  },
+  icono: { width: 36, height: 36, borderRadius: 12 },
+  filaTexto: { flex: 1, gap: 6 },
+  etiqueta: { height: 10, width: '35%' },
+  valor: { height: 14, width: '70%' },
+  verificado: { height: 12, marginTop: 10 },
   boton: { marginTop: 4 },
 });

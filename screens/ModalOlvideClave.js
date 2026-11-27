@@ -31,7 +31,7 @@ export default function ModalOlvideClave({ visible, correoInicial = '', onCerrar
   }, [visible, correoInicial]);
 
   const error = validarCorreo(correo);
-  const estado = tocado ? (error ? 'error' : 'ok') : 'neutro';
+  const estado = error ? (tocado ? 'error' : 'neutro') : (String(correo || '').trim() ? 'ok' : 'neutro');
 
   const mandar = async () => {
     setTocado(true);

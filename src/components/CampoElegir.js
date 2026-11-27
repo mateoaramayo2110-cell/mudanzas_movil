@@ -5,18 +5,22 @@ import colors, { contraste } from '../theme/colors';
 import fonts from '../theme/fonts';
 
 // Campo de selección reutilizable: abre un modal para elegir una opción (tipo, estado, etc.)
-export default function CampoElegir({ etiqueta, icono, valor, placeholder, error, estado = 'neutro', onPress }) {
+export default function CampoElegir({ etiqueta, icono, valor, placeholder, error, estado = 'neutro', onPress, requerido = false }) {
   const colorBorde = estado === 'error' ? colors.danger : estado === 'ok' ? contraste.acentoPositivo : colors.border;
 
   return (
     <View style={styles.campo}>
-      <Text style={styles.etiqueta}>{etiqueta}</Text>
+      <Text style={styles.etiqueta}>
+        {etiqueta}
+        {requerido ? <Text style={styles.requerido}> *</Text> : null}
+      </Text>
       <Pressable
         style={({ pressed }) => [styles.elegir, { borderColor: colorBorde }, pressed && styles.presionado]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${etiqueta}: ${valor || 'sin elegir'}`}
+        accessibilityLabel={`${etiqueta}${requerido ? ', obligatorio' : ''}: ${valor || 'sin elegir'}`}
         accessibilityHint="Tocá para elegir una opción"
+        accessibilityState={{ required: requerido || undefined }}
       >
         <FontAwesome name={icono} size={18} color={contraste.acentoClaro} style={styles.icono} />
         <Text style={[styles.elegirTexto, !valor && styles.placeholder]}>{valor || placeholder}</Text>
@@ -35,6 +39,7 @@ export default function CampoElegir({ etiqueta, icono, valor, placeholder, error
 const styles = StyleSheet.create({
   campo: { width: '100%', marginBottom: 12 },
   etiqueta: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.textDark, marginBottom: 6 },
+  requerido: { color: colors.danger, fontFamily: fonts.bold },
   elegir: {
     flexDirection: 'row',
     alignItems: 'center',

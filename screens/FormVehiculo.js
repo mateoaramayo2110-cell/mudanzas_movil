@@ -226,6 +226,7 @@ export default function FormVehiculo({ navigation, route }) {
               error={errorPatente || errores.patente}
               estado={errorPatente ? 'error' : estado('patente')}
               editable={!editando}
+              requerido
               nota={editando ? 'La patente no se puede cambiar' : null}
               autoCapitalize="characters" autoCorrect={false} maxLength={9}
               returnKeyType="next" onSubmitEditing={() => marcaRef.current?.focus()}
@@ -236,16 +237,19 @@ export default function FormVehiculo({ navigation, route }) {
               nota="Letras, números, espacios, - . / y ( ). Ej.: Ford F-150, Hilux 2.8"
               valor={valores.marcaModelo} onChangeText={(v) => cambiar('marcaModelo', v)} onBlur={() => tocar('marcaModelo')}
               error={errores.marcaModelo} estado={estado('marcaModelo')} maxLength={100}
+              requerido
               returnKeyType="next" onSubmitEditing={() => setModal('tipo')}
             />
             <CampoElegir
               etiqueta="Tipo de vehículo" icono="truck" placeholder="Elegí el tipo"
               valor={valores.tipo} error={errores.tipo} estado={estado('tipo')}
+              requerido
               onPress={() => setModal('tipo')}
             />
             <CampoElegir
               etiqueta="Estado" icono="info-circle" placeholder="Elegí el estado"
               valor={valores.estado} error={errores.estado} estado={estado('estado')}
+              requerido
               onPress={() => setModal('estado')}
             />
 
@@ -254,6 +258,7 @@ export default function FormVehiculo({ navigation, route }) {
                 style={styles.mitad} etiqueta="Capacidad (kg)" placeholder="1.500"
                 valor={valores.capacidadKg} onChangeText={(v) => cambiar('capacidadKg', v)} onBlur={() => tocar('capacidadKg')}
                 error={errores.capacidadKg} estado={estado('capacidadKg')} keyboardType="number-pad"
+                requerido
                 returnKeyType="next" onSubmitEditing={() => m3Ref.current?.focus()}
               />
               <CampoTexto
@@ -261,6 +266,7 @@ export default function FormVehiculo({ navigation, route }) {
                 style={styles.mitad} etiqueta="Volumen (m³)" placeholder="12,5"
                 valor={valores.capacidadM3} onChangeText={(v) => cambiar('capacidadM3', v)} onBlur={() => tocar('capacidadM3')}
                 error={errores.capacidadM3} estado={estado('capacidadM3')} keyboardType="decimal-pad"
+                requerido
                 returnKeyType="next" onSubmitEditing={() => anioRef.current?.focus()}
               />
             </View>

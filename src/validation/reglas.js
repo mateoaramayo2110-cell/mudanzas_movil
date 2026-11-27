@@ -71,17 +71,40 @@ export function sugerirCorreo(valor) {
 
 // ---------- nombre y apellido ----------
 
-// Solo letras (con tildes, diéresis y ñ), espacios y guiones; sin números ni símbolos (@, #, $, etc.)
-const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ -]+$/;
+// Solo letras (con tildes, diéresis y ñ), espacios, apóstrofos y guiones.
+const REGEX_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+$/;
+const VOCALES = /[AEIOUÁÉÍÓÚÜaeiouáéíóúü]/;
+
+function tieneFormaNombreReal(valor) {
+  const partes = valor.split(/[\s'-]+/).filter(Boolean);
+  if (partes.length === 0) return false;
+
+  return partes.every((parte) => {
+    if (parte.length < 2) return false;
+    if (/(.)\1{3,}/u.test(parte)) return false;
+    if (!VOCALES.test(parte)) return false;
+    // Evita teclazos/gibberish: en nombres reales no suele haber 4 consonantes seguidas
+    // ni tramos largos sin vocales.
+    if (/[BCDFGHJKLMNÑPQRSTVWXYZbcdfghjklmnñpqrstvwxyz]{4,}/u.test(parte)) return false;
+    if (!/(.{0,3}[AEIOUÁÉÍÓÚÜaeiouáéíóúü])/u.test(parte)) return false;
+    for (let i = 0; i <= parte.length - 4; i += 1) {
+      if (!VOCALES.test(parte.slice(i, i + 4))) return false;
+    }
+    return true;
+  });
+}
 
 export function validarNombre(valor, campo = 'nombre') {
-  const nombre = texto(valor).trim();
+  const nombre = texto(valor).trim().replace(/\s+/g, ' ');
   const esApellido = campo === 'apellido';
   const max = esApellido ? 80 : 50;
   if (!nombre) return esApellido ? M.apellidoVacio : M.nombreVacio;
   if (!REGEX_NOMBRE.test(nombre)) return M.soloLetras;
   if (nombre.length < 2 || nombre.length > max) {
     return esApellido ? M.largoApellido : M.largoNombre;
+  }
+  if (!tieneFormaNombreReal(nombre)) {
+    return esApellido ? M.apellidoInvalido : M.nombreInvalido;
   }
   return null;
 }
